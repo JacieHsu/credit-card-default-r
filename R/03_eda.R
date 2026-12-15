@@ -152,3 +152,52 @@ p4
 
 ggsave("images/04_default_by_age.png", p4,
        width = 8, height = 5, dpi = 300)
+
+# =========================================================
+# Chart 5: Credit limit distribution by default status
+# =========================================================
+limit_summary <- cc_feat |>
+  group_by(default_status) |>
+  summarise(
+    n = n(),
+    median_limit = median(limit_bal),
+    mean_limit = round(mean(limit_bal)),
+    q1 = quantile(limit_bal, 0.25), 
+    q3 = quantile(limit_bal, 0.75)   
+  )
+
+limit_summary
+
+p5 <- ggplot(cc_feat, aes(x = default_status, y = limit_bal)) +
+  geom_boxplot(width = 0.5, fill = "#2E6DB4", alpha = 0.3,
+               outlier.alpha = 0.2) +           # fade outliers
+  # Label the median next to each box
+  geom_label(data = limit_summary,
+             aes(y = median_limit,
+                 label = paste0("Median: NT$", comma(median_limit))),
+             nudge_x = 0.27, hjust = 0, size = 3.5,
+             fill = "white", label.size = 0) +
+  scale_x_discrete(expand = expansion(add = c(0.6, 1.1))) +
+  scale_y_continuous(labels = label_comma(prefix = "NT$"),
+                     limits = c(0, NA),  
+                     expand = expansion(mult = c(0, 0.05))) +
+  labs(
+    title = "Clients who defaulted had credit limits about 40% lower",
+    subtitle = "Credit limit distribution by default status (n = 30,000)",
+    x = NULL,
+    y = "Credit limit",
+    caption = "Box: middle 50% of clients; line: median; dots: unusually high limits\nSource: UCI Default of Credit Card Clients"
+  ) +
+  theme_report
+
+p5
+
+ggsave("images/05_limit_by_default.png", p5,
+       width = 8, height = 5, dpi = 300)
+
+# Finding: Clients who defaulted had lower credit limits
+# (median NT$90,000 vs NT$150,000, about 40% lower).
+# This does not mean low limits cause default. The bank sets limits
+# based on its own risk assessment, so a low limit likely reflects
+# higher credit risk that the bank had already identified.
+# Implication: raising limits would not be expected to reduce defaults.
