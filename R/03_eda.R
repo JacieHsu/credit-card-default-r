@@ -201,3 +201,85 @@ ggsave("images/05_limit_by_default.png", p5,
 # based on its own risk assessment, so a low limit likely reflects
 # higher credit risk that the bank had already identified.
 # Implication: raising limits would not be expected to reduce defaults.
+
+# =========================================================
+# Chart 6: Why do revolving clients default less than
+#          those who paid in full?
+# =========================================================
+hypothesis_check <- cc_feat |>
+  filter(pay_0 <= 0) |>
+  group_by(pay_status_sep) |>
+  summarise(
+    n = n(),
+    default_rate_pct = round(mean(default_payment_next_month) * 100, 1),
+    median_limit = median(limit_bal),            # Hypothesis 1: credit limit
+    median_age = median(age),                    # Hypothesis 2: age
+    # Hypothesis 3: share with any late payment in Apr-Aug (pay_2 to pay_6)
+    pct_past_late = round(mean(if_any(pay_2:pay_6, ~ .x >= 1)) * 100, 1)
+  )
+
+hypothesis_check
+
+rate_by_history <- cc_feat |>
+  filter(pay_0 <= 0) |>
+  mutate(
+    pay_status_sep = fct_drop(pay_status_sep),   # drop the two "late" levels
+    past_late = if_else(if_any(pay_2:pay_6, ~ .x >= 1),
+                        "Late at least once in Apr-Aug",
+                        "Never late in Apr-Aug"),
+    past_late = factor(past_late,
+                       levels = c("Never late in Apr-Aug",
+                                  "Late at least once in Apr-Aug"))
+  ) |>
+  group_by(pay_status_sep, past_late) |>
+  summarise(
+    n = n(),
+    default_rate = mean(default_payment_next_month),
+    .groups = "drop"
+  )
+
+rate_by_history
+
+p6 <- ggplot(rate_by_history,
+             aes(x = pay_status_sep, y = default_rate, fill = past_late)) +
+  geom_hline(yintercept = overall_rate, linetype = "dashed", color = "grey50") +
+  geom_col(position = position_dodge(width = 0.7), width = 0.65) +
+  geom_label(aes(label = percent(default_rate, accuracy = 0.1),
+                 group = past_late),               # needed so labels dodge too
+             position = position_dodge(width = 0.7),
+             vjust = -0.3, size = 3.2,
+             fill = "white", label.size = 0) +
+  scale_fill_manual(values = c("Never late in Apr-Aug" = "#257de0",
+                               "Late at least once in Apr-Aug" = "#f47230")) +
+  scale_x_discrete(labels = label_wrap(12)) +
+  scale_y_continuous(labels = percent,
+                     limits = c(0, 0.8),
+                     expand = c(0, 0)) +
+  labs(
+    title = "Past late payments about double default risk",
+    subtitle = "Default rate by September status and earlier payment history\n(clients not late in September, n = 23,182)",
+    x = NULL,
+    y = "Default rate",
+    fill = NULL,
+    caption = "Dashed line: overall default rate (22.1%)\nSource: UCI Default of Credit Card Clients"
+  ) +
+  theme_report +
+  theme(legend.position = "top")
+
+p6
+
+ggsave("images/06_default_by_history.png", p6,
+       width = 8, height = 5, dpi = 300)
+
+# Finding: Among clients not late in September, those who were late at
+# least once in Apr-Aug default about twice as often (e.g. Revolving
+# 24.8% vs 10.7%). Past history matters even when the latest month is clean.
+#
+# Open question (not resolved): Paid in full clients still default more
+# than Revolving clients, even with the same payment history
+# (13.8% vs 10.7% if never late; 32.0% vs 24.8% if late before).
+# Credit limit and age do not explain it either: Paid in full clients
+# have higher limits (median NT$200,000 vs NT$120,000) and similar age.
+# Possible reasons the data cannot test: -1 clients have very small bills
+# (median NT$2,740), and the payment codes are not fully documented.
+# -> Report as a limitation.
