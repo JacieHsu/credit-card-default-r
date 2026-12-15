@@ -47,7 +47,11 @@ cc_feat <- cc_clean |>
     pay_status_sep = factor(pay_status_sep,
                             levels = c("No balance / low activity",
                                        "Paid in full", "Revolving",
-                                       "1 month late", "2+ months late"))
+                                       "1 month late", "2+ months late")),
+    # Number of months (out of the last 6) with a payment delay of 1+ months
+    # Note: use pay_0:pay_6, not starts_with("pay_"), which would also
+    # select the payment amount columns (pay_amt1-6)
+    months_late_6m = rowSums(across(pay_0:pay_6, ~ .x >= 1))
   )
 
 # Check the result
@@ -66,3 +70,29 @@ cc_feat |>
 
 # Open question: why do revolving clients default less than
 # those who paid in full? Explore in Stage 2.
+
+# =========================================================
+# 4. Default rate by number of late months (last 6 months)
+# =========================================================
+cc_feat |>
+  group_by(months_late_6m) |>
+  summarise(
+    n = n(),
+    default_rate_pct = round(mean(default_payment_next_month) * 100, 2)
+  )
+
+# Fair comparison: no delay in September only (pay_0 <= 0)
+cc_feat |>
+  filter(pay_0 <= 0) |>
+  summarise(
+    n = n(),
+    default_rate_pct = round(mean(default_payment_next_month) * 100, 2)
+  )
+
+# Finding: Default risk rises sharply with the first late payment.
+# Clients who were late once in the last 6 months default at 29.8%,
+# about 2.5x the rate of clients with no late payments (11.7%).
+# Clients who were late in all 6 months default at 70.3%.
+# A longer history identifies low-risk clients better: clients with
+# no late payments in 6 months default at 11.7%, vs 13.8% for clients
+# with no late payment in September alone (2.1 percentage points lower).
