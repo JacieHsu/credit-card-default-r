@@ -1,0 +1,68 @@
+# =========================================================
+# Setup: load and clean data from the previous script
+# =========================================================
+source("R/01_load.R")
+
+# =========================================================
+# 1. Explore payment status in the most recent month (pay_0 = September)
+# =========================================================
+cc_clean |>
+  group_by(pay_0) |>
+  summarise(
+    n = n(),
+    default_rate_pct = round(mean(default_payment_next_month) * 100, 2)
+  )
+
+# =========================================================
+# 2. Verify meaning of undocumented codes (-2, 0)
+#    using the September bill amount (bill_amt1)
+# =========================================================
+cc_clean |>
+  filter(pay_0 %in% c(-2, -1, 0)) |>
+  group_by(pay_0) |>
+  summarise(
+    n = n(),
+    median_bill = median(bill_amt1),
+    pct_bill_zero = round(mean(bill_amt1 == 0) * 100, 1),
+    pct_bill_negative = round(mean(bill_amt1 < 0) * 100, 1)
+  )
+
+# =========================================================
+# 3. Create payment status categories for September (pay_0)
+# =========================================================
+# -2 and 0 are undocumented. Interpretation is based on bill_amt1:
+#   -2: bills are mostly zero, negative, or small -> no balance / low activity
+#    0: all bills positive with high median -> revolving credit
+# Delays of 2+ months are combined: default rates are all high and
+# individual groups (3-8) are too small to be stable.
+cc_feat <- cc_clean |>
+  mutate(
+    pay_status_sep = case_when(
+      pay_0 == -2 ~ "No balance / low activity",
+      pay_0 == -1 ~ "Paid in full",
+      pay_0 == 0  ~ "Revolving",
+      pay_0 == 1  ~ "1 month late",
+      pay_0 >= 2  ~ "2+ months late"
+    ),
+    pay_status_sep = factor(pay_status_sep,
+                            levels = c("No balance / low activity",
+                                       "Paid in full", "Revolving",
+                                       "1 month late", "2+ months late"))
+  )
+
+# Check the result
+cc_feat |>
+  group_by(pay_status_sep) |>
+  summarise(
+    n = n(),
+    default_rate_pct = round(mean(default_payment_next_month) * 100, 2)
+  )
+
+# Finding: Default risk rises sharply once a client falls behind.
+# Clients 1 month late default at 34.0%, about twice the rate of those
+# who paid in full (16.8%); clients 2+ months late default at 69.6%.
+# Clients with no balance (13.2%) or revolving balances (12.8%)
+# have the lowest default rates.
+
+# Open question: why do revolving clients default less than
+# those who paid in full? Explore in Stage 2.
