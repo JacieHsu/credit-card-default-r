@@ -51,7 +51,12 @@ cc_feat <- cc_clean |>
     # Number of months (out of the last 6) with a payment delay of 1+ months
     # Note: use pay_0:pay_6, not starts_with("pay_"), which would also
     # select the payment amount columns (pay_amt1-6)
-    months_late_6m = rowSums(across(pay_0:pay_6, ~ .x >= 1))
+    months_late_6m = rowSums(across(pay_0:pay_6, ~ .x >= 1)),
+    # Age groups (10-year bands); right = FALSE means [21, 30), [30, 40), ...
+    age_group = cut(age,
+                    breaks = c(21, 30, 40, 50, 60, Inf),
+                    labels = c("21-29", "30-39", "40-49", "50-59", "60+"),
+                    right = FALSE)
   )
 
 # Check the result
