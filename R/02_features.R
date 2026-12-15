@@ -56,7 +56,12 @@ cc_feat <- cc_clean |>
     age_group = cut(age,
                     breaks = c(21, 30, 40, 50, 60, Inf),
                     labels = c("21-29", "30-39", "40-49", "50-59", "60+"),
-                    right = FALSE)
+                    right = FALSE),
+    # Readable label for the target variable, used in charts
+    default_status = if_else(default_payment_next_month == 1,
+                             "Defaulted", "Did not default"),
+    default_status = factor(default_status,
+                            levels = c("Did not default", "Defaulted"))
   )
 
 # Check the result
