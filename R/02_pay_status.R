@@ -63,7 +63,7 @@ cc_feat |>
   )
 
 # Finding: Default risk rises sharply once a client falls behind.
-# Clients 1 month late default at 34.0%, about twice the rate of those
+# Clients 1 month late default at 33.9%, about twice the rate of those
 # who paid in full (16.8%); clients 2+ months late default at 69.6%.
 # Clients with no balance (13.2%) or revolving balances (12.8%)
 # have the lowest default rates.
