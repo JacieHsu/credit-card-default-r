@@ -1,0 +1,56 @@
+---
+title: "Credit Card Default Early-Warning Analysis"
+subtitle: "Does repayment behavior signal default better than demographics?"
+author: "Jui-Chin Hsu"
+date: today
+format:
+  html:
+    toc: true                 # table of contents on the side
+    code-fold: true           # hide code by default, reader can expand it
+    code-summary: "Show code"
+    embed-resources: true     # single self-contained HTML file
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+# Run all analysis scripts; this rebuilds data, charts, tests, and models
+source("R/03_eda.R")
+source("R/04_tests.R")
+source("R/05_models.R")
+library(gt)
+```
+
+## Summary
+
+The overall default rate is `r percent(overall_rate, accuracy = 0.1)`.
+
+(Key findings will go here.)
+
+## Business questions
+
+## Data and cleaning
+
+## Repayment behavior
+
+```{r}
+#| label: fig-pay-status
+#| fig-width: 8
+#| fig-height: 5
+p1
+```
+
+## Demographics and credit limit
+
+## Statistical tests
+
+## Model comparison
+
+## Recommendations
+
+## Limitations
+
+---

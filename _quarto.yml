@@ -1,0 +1,6 @@
+project:
+  type: default
+  output-dir: docs        # rendered HTML goes here (for GitHub Pages)
+  execute-dir: project    # run code from the project root, so "data/..." paths work
+  render:
+    - index.qmd
