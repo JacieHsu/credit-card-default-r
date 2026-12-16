@@ -6,10 +6,9 @@ date: today
 format:
   html:
     toc: true                 # table of contents on the side
-    code-fold: true           # hide code by default, reader can expand it
-    code-summary: "Show code"
     embed-resources: true     # single self-contained HTML file
 execute:
+  echo: false                 # hide code; full code is in the R/ folder on GitHub
   warning: false
   message: false
 ---
@@ -22,6 +21,12 @@ source("R/03_eda.R")
 source("R/04_tests.R")
 source("R/05_models.R")
 library(gt)
+
+# Shortcuts for inline numbers in the text
+pct <- function(x) percent(x, accuracy = 0.1)
+rate_status <- setNames(rate_by_status$default_rate, rate_by_status$pay_status_sep)
+rate_late   <- setNames(rate_by_late$default_rate, rate_by_late$months_late_6m)
+rate_edu    <- setNames(rate_by_edu$default_rate, rate_by_edu$education)
 ```
 
 ## Summary
@@ -32,9 +37,32 @@ The overall default rate is `r percent(overall_rate, accuracy = 0.1)`.
 
 ## Business questions
 
+1. Do default rates differ across demographic groups (education, marriage, age)?
+2. Do clients who default have lower credit limits?
+3. Is recent repayment behavior a stronger warning signal than demographics?
+4. How much does a simple model improve when repayment behavior is added?
+
 ## Data and cleaning
 
+The data covers 30,000 credit card clients in Taiwan from April to September 2005
+([UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/350/default+of+credit+card+clients)).
+The target is whether a client defaulted on the next month's payment.
+The overall default rate is `r pct(overall_rate)`.
+
+No rows were removed. Undocumented category codes were combined or interpreted
+based on evidence in the data, as recorded below.
+Three features were created: September repayment status (five groups), the
+number of late months in the last six months, and 10-year age groups.
+
+{{< include report/cleaning_log.md >}}
+
 ## Repayment behavior
+
+Repayment behavior is the clearest warning signal.
+Clients who were 2+ months late in September defaulted at
+`r pct(rate_status["2+ months late"])`, compared with
+`r pct(rate_status["Revolving"])` for clients carrying a revolving balance
+(@fig-pay-status).
 
 ```{r}
 #| label: fig-pay-status
@@ -43,7 +71,69 @@ The overall default rate is `r percent(overall_rate, accuracy = 0.1)`.
 p1
 ```
 
+Payment history over six months tells a similar story.
+The default rate rises from `r pct(rate_late["0"])` for clients with no late
+months to `r pct(rate_late["1"])` after just one, and reaches
+`r pct(rate_late["6"])` for clients late in all six months (@fig-late-months).
+The first late payment brings the largest jump.
+
+```{r}
+#| label: fig-late-months
+#| fig-width: 8
+#| fig-height: 5
+p2
+```
+
+Earlier history matters even when the latest month is clean.
+Among clients who were not late in September, those who had been late at least
+once between April and August defaulted about twice as often (@fig-history).
+
+```{r}
+#| label: fig-history
+#| fig-width: 8
+#| fig-height: 5.5
+p6
+```
+
+One question remains open: clients who paid in full default more often than
+revolving clients, even with the same payment history.
+Credit limit and age do not explain this gap (see [Limitations](#limitations)).
+
 ## Demographics and credit limit
+
+Demographic differences are small.
+Default rates range from `r pct(rate_edu["Graduate school"])` for clients with
+graduate education to `r pct(rate_edu["High school"])` for high school graduates
+(@fig-education), and from `r pct(min(rate_by_age$default_rate))` to
+`r pct(max(rate_by_age$default_rate))` across age groups (@fig-age).
+
+```{r}
+#| label: fig-education
+#| fig-width: 8
+#| fig-height: 5
+p3
+```
+
+```{r}
+#| label: fig-age
+#| fig-width: 8
+#| fig-height: 5
+p4
+```
+
+Clients who defaulted had lower credit limits
+(median NT$`r comma(limit_summary$median_limit[2])` vs
+NT$`r comma(limit_summary$median_limit[1])`, @fig-limit).
+This does not mean low limits cause default.
+The bank sets limits based on its own risk assessment, so a low limit
+likely reflects risk the bank had already identified.
+
+```{r}
+#| label: fig-limit
+#| fig-width: 8
+#| fig-height: 5
+p5
+```
 
 ## Statistical tests
 
