@@ -103,3 +103,42 @@ delong_results
 # only on repayment history visible in credit bureau records.
 # M4 (AUC = 0.764) suits monitoring existing cardholders, but note that
 # credit limit partly reflects the bank's own earlier risk assessment.
+
+# =========================================================
+# 5. Odds ratios for the preferred model (M3)
+# =========================================================
+# Refit M3 with "Revolving" as the reference group for September status.
+# Changing the reference group does not change predictions or AUC;
+# it only changes which group the odds ratios are compared against.
+train_or <- train |>
+  mutate(pay_status_sep = fct_relevel(pay_status_sep, "Revolving"))
+
+m3_or <- glm(default_payment_next_month ~ education + marriage + age_group +
+               pay_status_sep + months_late_6m,
+             data = train_or, family = binomial)
+
+# exponentiate = TRUE converts log-odds coefficients into odds ratios
+# conf.int = TRUE adds 95% confidence intervals
+or_table <- tidy(m3_or, exponentiate = TRUE, conf.int = TRUE) |>
+  filter(term != "(Intercept)") |>
+  rename(odds_ratio = estimate) |>
+  mutate(
+    across(c(odds_ratio, conf.low, conf.high), ~ round(.x, 2)),
+    p.value = if_else(p.value < 0.001, "< 0.001",
+                      as.character(round(p.value, 3)))
+  ) |>
+  select(term, odds_ratio, conf.low, conf.high, p.value)
+
+or_table
+
+# Finding: Repayment behavior dominates. Holding other factors equal:
+# - Clients 2+ months late in September have about 6 times the odds of
+#   default of revolving clients (OR = 6.14, 95% CI 5.35-7.05).
+# - Each additional late month in the last 6 months multiplies the odds
+#   by 1.35; six late months means about 6 times the odds (1.35^6).
+# - Paid in full clients still have 38% higher odds than revolving
+#   clients (OR = 1.38), consistent with the open question in Chart 6.
+# Demographic effects are small once repayment history is controlled
+# (most ORs between 0.86 and 1.12; 5 of 9 CIs include 1).
+# The raw education gap (19.2% -> 25.2%) largely disappears, suggesting
+# it mainly reflects differences in repayment behavior.
