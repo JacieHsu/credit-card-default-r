@@ -27,13 +27,30 @@ pct <- function(x) percent(x, accuracy = 0.1)
 rate_status <- setNames(rate_by_status$default_rate, rate_by_status$pay_status_sep)
 rate_late   <- setNames(rate_by_late$default_rate, rate_by_late$months_late_6m)
 rate_edu    <- setNames(rate_by_edu$default_rate, rate_by_edu$education)
+v_chi   <- setNames(chi_results$cramers_v, chi_results$variable)
+auc_val <- setNames(auc_results$auc, c("M1", "M2", "M3", "M4"))
+or_val  <- setNames(or_table$odds_ratio, or_table$term)
 ```
 
 ## Summary
 
 The overall default rate is `r percent(overall_rate, accuracy = 0.1)`.
 
-(Key findings will go here.)
+Repayment behavior is a far stronger warning signal of credit card default
+than demographics.
+
+- **Demographics matter little.** Education, age, and marriage are statistically
+  significant only because of the large sample; their effect sizes are negligible
+  (Cramér's V < 0.1). A model using demographics alone barely beats chance
+  (AUC = `r auc_val["M1"]`).
+- **Defaulters had lower credit limits** (median NT$`r comma(limit_summary$median_limit[2])`
+  vs NT$`r comma(limit_summary$median_limit[1])`). This likely reflects the bank's
+  own risk assessment when setting limits, not a cause of default.
+- **September repayment status is the key signal.** Adding it to the demographic
+  model raises AUC from `r auc_val["M1"]` to `r auc_val["M2"]`.
+- **Payment history adds further value.** The 6-month late count raises AUC to
+  `r auc_val["M3"]`; each additional late month multiplies the odds of default
+  by `r or_val["months_late_6m"]`.
 
 ## Business questions
 
@@ -137,9 +154,130 @@ p5
 
 ## Statistical tests
 
+All five categorical variables are statistically significant (p < 0.001),
+but this mainly reflects the large sample.
+Effect sizes show which differences matter:
+September repayment status (Cramér's V = `r v_chi["pay_status_sep"]`) and the
+6-month late count (V = `r v_chi["months_late_6m"]`) are moderately associated
+with default, while education, age, and marriage are negligible (V < 0.1)
+(@tbl-chisq).
+
+```{r}
+#| label: tbl-chisq
+#| tbl-cap: "Chi-square tests: association with default"
+chi_results |>
+  mutate(variable = recode(variable,
+    pay_status_sep = "September repayment status",
+    months_late_6m = "Late months (last 6 months)",
+    education      = "Education",
+    age_group      = "Age group",
+    marriage       = "Marriage")) |>
+  gt() |>
+  cols_label(variable  = "Variable",
+             chi_sq    = "Chi-square",
+             df        = "df",
+             p_value   = "p-value",
+             cramers_v = "Cramér's V",
+             strength  = "Strength") |>
+  fmt_number(columns = chi_sq, decimals = 1)
+```
+
+Credit limit and age are numeric and right-skewed, so they were compared with
+the Wilcoxon rank-sum test rather than a t-test (@tbl-wilcox).
+If one non-defaulter and one defaulter are picked at random, the non-defaulter
+has the higher credit limit about
+`r pct(wilcox_results$prob_superiority[1])` of the time,
+a weak effect. Age shows no meaningful difference.
+
+```{r}
+#| label: tbl-wilcox
+#| tbl-cap: "Wilcoxon rank-sum tests: non-defaulters vs defaulters"
+wilcox_results |>
+  mutate(variable = recode(variable,
+    limit_bal = "Credit limit (NT$)",
+    age       = "Age")) |>
+  gt() |>
+  cols_label(variable          = "Variable",
+             median_no_default = "Median (no default)",
+             median_default    = "Median (default)",
+             p_value           = "p-value",
+             prob_superiority  = "Prob. of superiority",
+             rank_biserial     = "Rank-biserial r") |>
+  fmt_number(columns = c(median_no_default, median_default), decimals = 0)
+```
+
 ## Model comparison
 
+Four logistic regression models were trained on 70% of the data and evaluated
+on the remaining 30%. Each model adds one group of variables to the previous one.
+Sex was excluded on purpose: US fair lending law (ECOA) prohibits using sex in
+credit decisions.
+
+Demographics alone barely beat chance (AUC = `r auc_val["M1"]`).
+Adding September repayment status raises AUC to `r auc_val["M2"]`.
+The 6-month late count and credit limit add smaller but statistically
+significant gains (DeLong test, p < 0.001) (@tbl-auc).
+
+```{r}
+#| label: tbl-auc
+#| tbl-cap: "Model performance on the test set"
+auc_results |>
+  mutate(gain = auc - lag(auc),
+         p_value = c(NA, delong_results$p_value)) |>
+  gt() |>
+  cols_label(model   = "Model",
+             auc     = "AUC",
+             gain    = "Gain vs previous",
+             p_value = "DeLong p-value") |>
+  fmt_number(columns = c(auc, gain), decimals = 3) |>
+  sub_missing(missing_text = "—")
+```
+
+M3 is the preferred model: it relies only on repayment history that is visible
+in credit bureau records, so it can be used for new applicants and across banks.
+M4 adds the bank's own credit limit and suits monitoring of existing cardholders,
+but the limit partly reflects the bank's earlier risk assessment.
+
+Holding other factors equal, clients 2+ months late in September have
+`r or_val["pay_status_sep2+ months late"]` times the odds of default of
+revolving clients, and each additional late month multiplies the odds by
+`r or_val["months_late_6m"]` (@tbl-odds).
+Demographic effects are small once repayment history is taken into account.
+
+```{r}
+#| label: tbl-odds
+#| tbl-cap: "Odds ratios from the preferred model (M3)"
+or_table |>
+  mutate(term = str_replace_all(term, c(
+    "pay_status_sep" = "September status: ",
+    "months_late_6m" = "Late months (per additional month)",
+    "education"      = "Education: ",
+    "marriage"       = "Marriage: ",
+    "age_group"      = "Age: "))) |>
+  gt() |>
+  cols_label(term       = "Variable",
+             odds_ratio = "Odds ratio",
+             conf.low   = "95% CI low",
+             conf.high  = "95% CI high",
+             p.value    = "p-value") |>
+  tab_source_note("Reference groups: Graduate school, Married, age 21-29, Revolving.")
+```
+
 ## Recommendations
+1. **Intervene at the first late payment.** The largest jump in default risk
+   comes with the first late month (@fig-late-months), so outreach such as
+   payment reminders or restructuring offers should start then, not after
+   repeated delays.
+2. **Monitor repayment behavior, not demographics.** Track the September status
+   and the 6-month late count as early-warning indicators. Demographics add little
+   predictive value and raise fairness concerns if used in credit decisions.
+3. **Do not raise credit limits to reduce default.** Lower limits among defaulters
+   likely reflect risk the bank had already identified, so raising limits is not
+   expected to lower default rates.
+4. **Use different models for different customers.** For new applicants, use M3,
+   which relies on repayment history visible in credit bureau records.
+   For existing cardholders, M4 adds the bank's own credit limit and gives the
+   highest AUC (`r auc_val["M4"]`).
 
 ## Limitations
 
