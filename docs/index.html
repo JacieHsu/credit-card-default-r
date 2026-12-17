@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Jui-Chin Hsu">
-<meta name="dcterms.date" content="2026-12-16">
+<meta name="dcterms.date" content="2026-12-17">
 
 <title>Credit Card Default Early-Warning Analysis</title>
 <style>
@@ -2190,6 +2190,7 @@ vertical-align: -.125em;
   <li><a href="#model-comparison" id="toc-model-comparison" class="nav-link" data-scroll-target="#model-comparison">Model comparison</a></li>
   <li><a href="#recommendations" id="toc-recommendations" class="nav-link" data-scroll-target="#recommendations">Recommendations</a></li>
   <li><a href="#limitations" id="toc-limitations" class="nav-link" data-scroll-target="#limitations">Limitations</a></li>
+  <li><a href="#about-this-analysis" id="toc-about-this-analysis" class="nav-link" data-scroll-target="#about-this-analysis">About this analysis</a></li>
   </ul>
 </nav>
 </div>
@@ -2215,7 +2216,7 @@ vertical-align: -.125em;
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">December 16, 2026</p>
+      <p class="date">December 17, 2026</p>
     </div>
   </div>
   
@@ -4320,6 +4321,17 @@ height: 0px !important;
 </section>
 <section id="limitations" class="level2">
 <h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
+<ul>
+<li><strong>Data from a different time and market.</strong> The data covers Taiwan in 2005, a period leading into the island’s credit card debt crisis. The 22% default rate is far above typical levels today, so specific rates may not generalize; the relative patterns are more likely to hold.</li>
+<li><strong>Undocumented payment codes.</strong> Codes -2 and 0 have no official definition. Their interpretation (“no balance / low activity” and “revolving”) is inferred from bill amounts (see <a href="#data-cleaning-log">Data cleaning log</a>).</li>
+<li><strong>Open question.</strong> Clients who paid in full default more often than revolving clients, even with the same payment history (<a href="#fig-history" class="quarto-xref">Figure 3</a>). Credit limit and age do not explain this. The gap may reflect how code -1 was recorded, which this data cannot test.</li>
+<li><strong>Associations, not causes.</strong> This is observational data. For example, lower credit limits among defaulters likely reflect the bank’s earlier risk assessment rather than a cause of default.</li>
+<li><strong>Simple modeling setup.</strong> Models were evaluated on a single 70/30 split, without cross-validation or tuning. The goal was to compare groups of variables, not to build the most accurate model.</li>
+</ul>
+</section>
+<section id="about-this-analysis" class="level2">
+<h2 class="anchored" data-anchor-id="about-this-analysis">About this analysis</h2>
+<p>All code is available on <a href="https://github.com/JacieHsu/credit-card-default-r">GitHub</a>. The analysis is fully reproducible: rendering <code>index.qmd</code> reruns every step from the raw data.</p>
 <hr>
 </section>
 

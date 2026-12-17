@@ -280,5 +280,28 @@ or_table |>
    highest AUC (`r auc_val["M4"]`).
 
 ## Limitations
+- **Data from a different time and market.** The data covers Taiwan in 2005,
+  a period leading into the island's credit card debt crisis. The 22% default
+  rate is far above typical levels today, so specific rates may not generalize;
+  the relative patterns are more likely to hold.
+- **Undocumented payment codes.** Codes -2 and 0 have no official definition.
+  Their interpretation ("no balance / low activity" and "revolving") is inferred
+  from bill amounts (see [Data cleaning log](#data-cleaning-log)).
+- **Open question.** Clients who paid in full default more often than revolving
+  clients, even with the same payment history (@fig-history). Credit limit and
+  age do not explain this. The gap may reflect how code -1 was recorded, which
+  this data cannot test.
+- **Associations, not causes.** This is observational data. For example, lower
+  credit limits among defaulters likely reflect the bank's earlier risk
+  assessment rather than a cause of default.
+- **Simple modeling setup.** Models were evaluated on a single 70/30 split,
+  without cross-validation or tuning. The goal was to compare groups of
+  variables, not to build the most accurate model.
+  
+## About this analysis
+
+All code is available on [GitHub](https://github.com/JacieHsu/credit-card-default-r).
+The analysis is fully reproducible: rendering `index.qmd` reruns every step
+from the raw data.
 
 ---
