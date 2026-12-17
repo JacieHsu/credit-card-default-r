@@ -222,7 +222,7 @@ significant gains (DeLong test, p < 0.001) (@tbl-auc).
 #| label: tbl-auc
 #| tbl-cap: "Model performance on the test set"
 auc_results |>
-  mutate(gain = auc - lag(auc),
+  mutate(gain = c(NA, delong_results$auc_gain),
          p_value = c(NA, delong_results$p_value)) |>
   gt() |>
   cols_label(model   = "Model",
